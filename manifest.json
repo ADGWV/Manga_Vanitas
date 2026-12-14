@@ -1,0 +1,33 @@
+{
+  "name": "فانيتاس — مانجا",
+  "short_name": "فانيتاس",
+  "description": "قارئ مانجا ومانهوا وأنمي بالعربية",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/Manga_Vanitas/",
+  "scope": "/Manga_Vanitas/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#08080f",
+  "theme_color": "#08080f",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

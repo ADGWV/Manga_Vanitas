@@ -36,7 +36,10 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
+          # Upload the repository root as-is, so dotfiles (.nojekyll, .well-known, ...)
+          # ship with the site. This workflow is the only Pages deploy; the Jekyll
+          # build that used to run alongside it dropped dotfiles and re-deployed the
+          # same site, so it was removed.
           path: '.'
       - name: Deploy to GitHub Pages
         id: deployment
