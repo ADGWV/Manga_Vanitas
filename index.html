@@ -69,21 +69,12 @@ onAuthStateChanged(auth, async user => {
       // Ensure owner always has role:admin in Firestore
       if (isOwner && firestoreRole !== 'admin')
         await setDoc(doc(db,'users',user.uid),{role:'admin'},{merge:true});
-      // Sync NSFW setting from Firestore (account-level setting)
-      if(typeof udata.nsfw !== 'undefined'){
-        window.NSFW = !!udata.nsfw;
-        localStorage.setItem('nsfw', window.NSFW?'1':'0');
-      } else {
-        await setDoc(doc(db,'users',user.uid),{nsfw:window.NSFW},{merge:true});
-      }
     } catch(e) { window.IS_ADMIN = isOwner; }
     if(window._authResolve){ window._authResolve(user); window._authResolve=null; }
     onLogin(user);
     syncList(user.uid);
   } else {
     window.IS_ADMIN = false;
-    window.NSFW = false;
-    localStorage.setItem('nsfw','0');
     if(window._authResolve){ window._authResolve(null); window._authResolve=null; }
     onLogout();
   }
@@ -1000,6 +991,13 @@ footer{background:var(--s1);border-top:1px solid var(--brd);padding:36px 40px}
 .friend-req-banner{background:rgba(230,57,70,.08);border:1px solid rgba(230,57,70,.2);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-size:13px}
 
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#08080f">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="فانيتاس">
 </head>
 <body>
 
@@ -1358,21 +1356,6 @@ footer{background:var(--s1);border-top:1px solid var(--brd);padding:36px 40px}
       </div>
     </div>
     <div class="abox" style="margin-bottom:14px">
-      <div class="abh"><h3>المحتوى</h3></div>
-      <div class="abb">
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--brd)">
-          <div>
-            <div style="font-size:13px;font-weight:700">محتوى 18+</div>
-            <div style="font-size:11px;color:var(--muted)">إظهار محتوى الهنتاي والإيتشي</div>
-          </div>
-          <div class="tog-sw" id="nsfw-sw" onclick="toggleNSFW(this)"><div class="td"></div></div>
-        </div>
-        <div id="nsfw-warn" style="display:none;margin-top:10px;padding:8px 10px;background:rgba(230,57,70,.08);border:1px solid rgba(230,57,70,.2);border-radius:8px;font-size:11px;color:var(--red)">
-          ! أنت توافق على أنك فوق 18 سنة. المحتوى الصريح سيظهر في النتائج.
-        </div>
-      </div>
-    </div>
-    <div class="abox" style="margin-bottom:14px">
       <div class="abh"><h3>الإشعارات</h3></div>
       <div class="abb">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--brd)">
@@ -1533,14 +1516,6 @@ footer{background:var(--s1);border-top:1px solid var(--brd);padding:36px 40px}
           <div class="frow"><div class="fg"><label class="fl">المؤلف</label><input class="fi" id="t-auth" placeholder="المؤلف"></div><div class="fg"><label class="fl">السنة</label><input class="fi" id="t-yr" type="number" placeholder="2024"></div></div>
           <div class="frow"><div class="fg"><label class="fl">التصنيفات (افصل بـ،)</label><input class="fi" id="t-gen" placeholder="أكشن، خيال"></div><div class="fg"><label class="fl">التقييم</label><input class="fi" id="t-rat" type="number" placeholder="8.5" step="0.1" min="0" max="10"></div></div>
           <div class="fg"><label class="fl">الوصف *</label><textarea class="ft" id="t-desc" placeholder="اكتب وصف القصة..."></textarea></div>
-          <!-- NSFW toggle -->
-          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(230,57,70,.06);border:1px solid rgba(230,57,70,.18);border-radius:9px;margin-bottom:4px">
-            <input type="checkbox" id="t-nsfw" style="width:16px;height:16px;accent-color:var(--red);cursor:pointer">
-            <div>
-              <div style="font-size:13px;font-weight:700">محتوى حساس 18+</div>
-              <div style="font-size:11px;color:var(--muted)">هنتاي · إيتشي · محتوى للبالغين</div>
-            </div>
-          </div>
           <div class="fg" style="margin-top:4px">
             <label class="fl">صورة الغلاف</label>
             <div class="uz" id="cz" ondragover="dov(event,'cz')" ondragleave="dlv('cz')" ondrop="dropc(event)">
@@ -1853,16 +1828,8 @@ const TStatus = s => {
 };
 const TAC = t => ({anime:'ba',manga:'bm',manhwa:'bmh',manhua:'bmh'}[t]||'bm');
 
-const NSFW_GENRES = ['هنتاي','إيتشي','ecchi','hentai','adult','18+','+18','يوري','ياوي','yaoi','yuri','بالغين','للبالغين','مثير','جنسي'];
-const isNSFW = t => {
-  if(t.nsfw) return true;
-  const genres = (t.genres||[]).map(g=>g.toLowerCase().trim());
-  return genres.some(g => NSFW_GENRES.some(n => g.includes(n.toLowerCase())));
-};
-const visibleTitles = () => {
-  // NSFW shown to everyone if enabled (no login required)
-  return window.NSFW ? TITLES : TITLES.filter(t => !isNSFW(t));
-};
+// Every catalogue entry is visible to every visitor: there is no age-gated path.
+const visibleTitles = () => TITLES;
 
 /* ═══ LOAD ════════════════════════════════════════════ */
 async function loadTitles(){
@@ -1921,8 +1888,7 @@ async function loadChaps(tid){
     const ch=[]; snap.forEach(d=>ch.push({...d.data(),id:d.id}));
     const realCount=ch.length;
     $('ch-cnt').textContent=realCount+' فصل';
-    // Sync chaptersCount in Firestore + local cache
-    await updateDoc(doc(window.$db,'titles',tid),{chaptersCount:realCount});
+    // Chapter count is derived from the chapters list; nothing is written back to Firestore
     const t=TITLES.find(x=>x.id===tid);
     if(t) t.chaptersCount=realCount;
     $('ch-list').innerHTML=realCount?ch.map(c=>`
@@ -1947,7 +1913,6 @@ async function loadChaps(tid){
 window.addEventListener('DOMContentLoaded',()=>{
   window._authReady.then(() => { loadTitles(); });
   loadUsers();
-  initNSFW();
   initRouting();
   // Restore saved theme
   const saved=localStorage.getItem('theme');
@@ -2075,9 +2040,8 @@ async function loadDetChapters(id){
     const snap=await getDocs(query(collection(window.$db,`titles/${id}/chapters`),orderBy('number')));
     const ch=[]; snap.forEach(d=>ch.push({...d.data(),id:d.id}));
     window._ch=ch;
-    // Sync chaptersCount
+    // Chapter count is derived from the chapters list; nothing is written back to Firestore
     const realCount=ch.length;
-    await updateDoc(doc(window.$db,'titles',id),{chaptersCount:realCount});
     const t=TITLES.find(x=>x.id===id);
     if(t){ t.chaptersCount=realCount; }
     // Update visible counters on detail page
@@ -2122,30 +2086,6 @@ function searchByGenre(g){
   const si=$('si'),nsi=$('nsi');
   if(si)si.value=g; if(nsi)nsi.value=g;
   go('search');
-}
-
-
-/* ═══ NSFW ════════════════════════════════════════════ */
-window.NSFW = localStorage.getItem('nsfw')==='1';
-function toggleNSFW(el){
-  window.NSFW=!window.NSFW;
-  localStorage.setItem('nsfw',window.NSFW?'1':'0');
-  el.classList.toggle('on',window.NSFW);
-  const warn=$('nsfw-warn');
-  if(warn) warn.style.display=window.NSFW?'block':'none';
-  toast(window.NSFW?'18+':'✓',window.NSFW?'تم تفعيل المحتوى 18+':'تم إيقاف المحتوى 18+');
-  // Save to Firestore if logged in
-  if(window.ME){
-    try{
-      const {doc:fdoc,updateDoc}=window.$fb;
-      updateDoc(fdoc(window.$db,'users',window.ME.uid),{nsfw:window.NSFW});
-    }catch(e){}
-  }
-  loadTitles();
-}
-function initNSFW(){
-  const sw=$('nsfw-sw');
-  if(sw&&window.NSFW){sw.classList.add('on');const w=$('nsfw-warn');if(w)w.style.display='block';}
 }
 
 
@@ -2659,13 +2599,10 @@ async function saveTitle(){
     let cu=$('eid').dataset.cover||'';
     if(COVF) cu=await uploadC(COVF,'cover_'+Date.now(),'cpw','cpf','cpt');
     else if(window._importCoverUrl) cu=window._importCoverUrl;
-    const nsfw=$('t-nsfw')?$('t-nsfw').checked:false;
     let genres=$('t-gen').value.split('،').map(g=>g.trim()).filter(Boolean);
-    if(nsfw && !genres.includes('18+')) genres.unshift('18+');
-    if(!nsfw) genres=genres.filter(g=>!['18+','هنتاي','إيتشي'].includes(g));
     const data={nameAr:ar,nameEn:$('t-en').value.trim(),type:$('t-type').value,status:$('t-stat').value,
                 studio:$('t-auth').value.trim(),year:parseInt($('t-yr').value)||new Date().getFullYear(),
-                genres,desc,rating:parseFloat($('t-rat').value)||null,nsfw,coverUrl:cu,updatedAt:serverTimestamp()};
+                genres,desc,rating:parseFloat($('t-rat').value)||null,coverUrl:cu,updatedAt:serverTimestamp()};
     const eid=$('eid').value;
     if(eid){
       await updateDoc(doc(window.$db,'titles',eid),data);
@@ -2708,10 +2645,9 @@ function editT(id){
   $('t-ar').value=t.nameAr||'';$('t-en').value=t.nameEn||'';
   $('t-type').value=t.type||'manga';$('t-stat').value=t.status||'جاري';
   $('t-auth').value=t.studio||'';$('t-yr').value=t.year||'';
-  const dg=(t.genres||[]).filter(g=>g!=='18+').join('، ');
+  const dg=(t.genres||[]).join('، ');
   $('t-gen').value=dg;$('t-desc').value=t.desc||'';
   $('t-rat').value=t.rating||'';
-  if($('t-nsfw'))$('t-nsfw').checked=!!(t.nsfw||(t.genres||[]).includes('18+'));
   $('add-h').textContent='تعديل: '+t.nameAr;
   if(t.coverUrl)$('cprev').innerHTML=`<img src="${t.coverUrl}" style="max-height:110px;border-radius:7px;margin-bottom:5px">`;
   atab(null,'add');window.scrollTo({top:0,behavior:'smooth'});
@@ -2733,7 +2669,6 @@ async function importKotatsu(){
   $('t-desc').value = obj.description||'';
   $('t-auth').value = (obj.authors||[]).join('، ')||'';
   $('t-rat').value = obj.rating?Math.round(obj.rating*10*10)/10:'';
-  $('t-nsfw').checked = !!obj.nsfw;
 
   // State
   const stateMap={'ONGOING':'جاري','FINISHED':'مكتمل','PAUSED':'متوقف','ABANDONED':'متوقف'};
@@ -2786,7 +2721,6 @@ function resetTF(){
   COVF=null;$('eid').value='';$('eid').dataset.cover='';
   ['t-ar','t-en','t-auth','t-yr','t-gen','t-desc','t-rat'].forEach(i=>$(i).value='');
   $('t-type').value='manga';$('t-stat').value='جاري';
-  if($('t-nsfw'))$('t-nsfw').checked=false;
   $('add-h').textContent='إضافة عنوان جديد';
   $('cprev').innerHTML='<div class="uz-i" style="font-size:28px;color:var(--muted)">↑</div><div class="uz-t">اسحب الغلاف أو اضغط</div><div class="uz-s">PNG · JPG · WEBP</div>';
   $('cpw').style.display='none';
@@ -3011,7 +2945,7 @@ function onLogin(user){
   }
   // Load friend requests badge
   setTimeout(loadFriendRequests, 500);
-  // Reload titles to apply NSFW filter for logged-in user
+  // Reload titles now that the user is signed in
   if(typeof loadTitles==='function') loadTitles();
 }
 function onLogout(){
@@ -3022,7 +2956,7 @@ function onLogout(){
   $('mob-av').style.display='none';
   const admBtn=$('mob-adm-btn');if(admBtn)admBtn.style.display='none';
   window.ME=null;
-  // Reload titles to hide NSFW for logged-out users
+  // Reload titles for the signed-out view
   if(typeof loadTitles==='function') loadTitles();
 }
 window.onLogin=onLogin; window.onLogout=onLogout;
@@ -3777,6 +3711,14 @@ async function loadFriendRequests(){
       </div>
     </div>`).join(''):'<div style="color:var(--muted);font-size:13px;text-align:center;padding:8px">لا توجد طلبات</div>';
 }
+</script>
+<script>
+  // Register the service worker so browsers offer "Install app" / add-to-home-screen.
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('sw.js').catch(function(e){ console.warn('Service worker registration failed', e); });
+    });
+  }
 </script>
 </body>
 </html>
