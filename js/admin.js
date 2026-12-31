@@ -1,14 +1,18 @@
+function escapeHtml(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 /* ═══ ADMIN ═══════════════════════════════════════════ */
 let CAD='dash';
+const ADMIN_TABS=['dash','titles','add','chaps','users','reports'];
 function atab(btn,id){
-  ['dash','titles','add','chaps','users'].forEach(t=>{const el=$('ad-'+t);if(el)el.style.display='none';});
+  ADMIN_TABS.forEach(t=>{const el=$('ad-'+t);if(el)el.style.display='none';});
   const target=$('ad-'+id);if(target)target.style.display='block';
   CAD=id;
   document.querySelectorAll('.admin-tabs .tb').forEach(b=>b.classList.remove('on'));
   if(btn)btn.classList.add('on');
-  else document.querySelectorAll('.admin-tabs .tb')[['dash','titles','add','chaps','users'].indexOf(id)]?.classList.add('on');
+  else document.querySelectorAll('.admin-tabs .tb')[ADMIN_TABS.indexOf(id)]?.classList.add('on');
   if(id==='users')loadUsers();
   if(id==='titles')rTitles();
+  if(id==='reports'){const p=$('rep-page');if(p)p.value=repRoute();rReports();}
+  if(id==='dash')loadReportBadge();
 }
 /* ═══ DELETE ══════════════════════════════════════════ */
 function askDel(type,id,name){
@@ -106,3 +110,164 @@ function dov(e,id){e.preventDefault();$(id).classList.add('drag');}
 function dlv(id){$(id).classList.remove('drag');}
 function dropc(e){e.preventDefault();dlv('cz');if(e.dataTransfer.files[0])prevc({files:e.dataTransfer.files});}
 function dropp(e){e.preventDefault();dlv('pz');if(e.dataTransfer.files.length)prevp(e.dataTransfer.files);}
+
+/* ═══ BUG REPORTS (admin only) ════════════════════════ */
+// Firestore: bug_reports/{id} = {desc, page, browser, console, imageUrl, uid, email, status:'new'|'fixed', createdAt}
+// Rules must allow the owner account only (see the rules snippet in the PR).
+
+function repRoute(){
+  const h = location.hash || '';
+  return h ? h : '/';
+}
+function repImgFile(){
+  const el = $('rep-img');
+  return el && el.files && el.files[0] ? el.files[0] : null;
+}
+function prevRepImg(){
+  const f = repImgFile();
+  const box = $('rep-file');
+  if(box) box.textContent = f ? (f.name + ' · ' + Math.round(f.size/1024) + ' KB') : '';
+}
+function showRepMsg(kind, text){
+  const m = $('rep-msg');
+  if(!m) return;
+  m.className = 'rep-msg ' + kind;
+  m.textContent = text;
+  m.style.display = 'block';
+}
+function repErrorText(e){
+  const raw = (e && (e.code || e.message)) || '';
+  const s = String(raw);
+  if(s.includes('permission-denied') || s.includes('insufficient permissions')){
+    return 'القواعد الحالية بتمنع الوصول لـ bug_reports. لازم تلزق قواعد البلاغات في Firebase Console الأول (النص في وصف الـPR)، وبعدها جرّب تاني.';
+  }
+  if(s.includes('unavailable') || s.includes('offline')){
+    return 'مفيش اتصال بـ Firestore دلوقتي. اتأكد من النت وجرّب تاني.';
+  }
+  return 'حصل خطأ: ' + (s || 'غير معروف');
+}
+
+async function sendReport(){
+  const desc = ($('rep-desc').value || '').trim();
+  if(!desc){
+    showRepMsg('error', 'اكتب وصف المشكلة الأول.');
+    $('rep-desc').focus();
+    return;
+  }
+  const btn = $('rep-send');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> جاري الإرسال...';
+  const msg = $('rep-msg');
+  if(msg) msg.style.display = 'none';
+  try{
+    let imageUrl = '';
+    const f = repImgFile();
+    if(f) imageUrl = await uploadC(f, 'bug_' + Date.now(), 'rep-pw', 'rep-pf', 'rep-pt');
+    const {collection, addDoc, serverTimestamp} = window.$fb;
+    await addDoc(collection(window.$db, 'bug_reports'), {
+      desc: desc,
+      page: repRoute(),
+      browser: navigator.userAgent,
+      console: (($('rep-console').value) || '').trim(),
+      imageUrl: imageUrl,
+      uid: window.ME ? window.ME.uid : '',
+      email: window.ME ? window.ME.email : '',
+      status: 'new',
+      createdAt: serverTimestamp()
+    });
+    $('rep-desc').value = '';
+    $('rep-console').value = '';
+    $('rep-img').value = '';
+    prevRepImg();
+    showRepMsg('ok', 'تم إرسال البلاغ ✓');
+    await rReports();
+  }catch(e){
+    console.error(e);
+    showRepMsg('error', repErrorText(e));
+  }finally{
+    btn.disabled = false;
+    btn.innerHTML = 'إرسال البلاغ';
+    const pw = $('rep-pw');
+    if(pw) pw.style.display = 'none';
+  }
+}
+
+function repDate(x){
+  const s = x && x.seconds;
+  if(!s) return '';
+  return new Date(s * 1000).toLocaleString('ar-EG', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+}
+
+async function rReports(){
+  const box = $('rep-list');
+  if(!box) return;
+  try{
+    const {collection, getDocs} = window.$fb;
+    const snap = await getDocs(collection(window.$db, 'bug_reports'));
+    const items = [];
+    snap.forEach(d => items.push(Object.assign({id: d.id}, d.data())));
+    items.sort((a, b) => ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0));
+    const open = items.filter(x => x.status !== 'fixed').length;
+    const cnt = $('rep-cnt');
+    if(cnt) cnt.textContent = items.length ? (items.length + ' بلاغ · ' + open + ' مفتوح') : '';
+    setReportBadge(open);
+    if(!items.length){
+      box.innerHTML = '<div class="rep-empty">مفيش بلاغات لسه.</div>';
+      return;
+    }
+    box.innerHTML = items.map(x => {
+      const fixed = x.status === 'fixed';
+      const ua = String(x.browser || '');
+      const short = ua.length > 60 ? ua.slice(0, 60) + '…' : ua;
+      return `<div class="rep-item ${fixed ? 'fixed' : ''}">
+        <div class="rep-head">
+          <span class="rep-status ${fixed ? 'fixed' : 'new'}">${fixed ? 'اتصلح' : 'جديد'}</span>
+          <span class="rep-date">${repDate(x.createdAt)}</span>
+        </div>
+        <div class="rep-desc">${escapeHtml(x.desc || '')}</div>
+        <div class="rep-meta">
+          <span>الصفحة: <b dir="ltr">${escapeHtml(x.page || '/')}</b></span>
+          ${x.email ? `<span>${escapeHtml(x.email)}</span>` : ''}
+        </div>
+        ${x.console ? `<pre class="rep-console">${escapeHtml(x.console)}</pre>` : ''}
+        ${x.imageUrl ? `<a class="rep-img" href="${x.imageUrl}" target="_blank" rel="noopener"><img src="${x.imageUrl}" alt=""></a>` : ''}
+        <div class="rep-foot">
+          <span class="rep-ua" title="${escapeHtml(ua)}">${escapeHtml(short)}</span>
+          <button class="ba2 sm ${fixed ? '' : 'bar'}" onclick="setReportStatus('${x.id}','${fixed ? 'new' : 'fixed'}')">${fixed ? 'رجّع للجديد' : 'اتصلح ✓'}</button>
+        </div>
+      </div>`;
+    }).join('');
+  }catch(e){
+    console.error(e);
+    box.innerHTML = `<div class="rep-msg error">${escapeHtml(repErrorText(e))}</div>`;
+    setReportBadge(0);
+  }
+}
+
+async function setReportStatus(id, status){
+  try{
+    const {doc, updateDoc} = window.$fb;
+    await updateDoc(doc(window.$db, 'bug_reports', id), {status: status});
+    toast('✓', status === 'fixed' ? 'اتعلّم كمتصلح' : 'رجّعناه جديد');
+    await rReports();
+  }catch(e){
+    console.error(e);
+    toast('✕', repErrorText(e));
+  }
+}
+
+function setReportBadge(n){
+  const b = $('rep-badge');
+  if(!b) return;
+  if(n > 0){ b.textContent = n; b.style.display = 'inline-block'; }
+  else { b.style.display = 'none'; }
+}
+async function loadReportBadge(){
+  try{
+    const {collection, getDocs} = window.$fb;
+    const snap = await getDocs(collection(window.$db, 'bug_reports'));
+    let n = 0;
+    snap.forEach(d => { if((d.data().status || 'new') !== 'fixed') n++; });
+    setReportBadge(n);
+  }catch(e){ setReportBadge(0); }
+}
