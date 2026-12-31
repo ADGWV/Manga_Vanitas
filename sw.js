@@ -1,5 +1,5 @@
 /* Vanitas service worker: makes the site installable and keeps the shell available offline. */
-const CACHE = 'vanitas-v2';
+const CACHE = 'vanitas-v3';
 const SHELL = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   './js/auth.js',
   './js/router.js',
   './js/pwa.js',
+  './js/designer.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
