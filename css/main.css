@@ -1051,3 +1051,25 @@ button[disabled]{opacity:.55;cursor:not-allowed;filter:saturate(.5);transform:no
 .rep-img img{max-height:120px;border-radius:var(--r-sm);border:1px solid var(--brd)}
 .rep-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);margin-top:var(--sp-3);flex-wrap:wrap}
 .rep-ua{font-size:var(--fs-2xs);color:var(--muted);max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ═══ DETAIL HERO — banner + cover ════════════════════ */
+.dh{isolation:isolate;background:var(--bg)}
+.dh-bg{z-index:0;filter:blur(22px) brightness(.34) saturate(1.35);transform:scale(1.22)}
+.dh-ov{z-index:1;background:linear-gradient(to top,
+  var(--bg) 0%, rgba(0,0,0,.72) 30%, rgba(0,0,0,.34) 62%, rgba(0,0,0,.12) 100%)}
+.dh::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:52px;z-index:2;pointer-events:none;
+  background:linear-gradient(to bottom, rgba(0,0,0,0), var(--bg) 78%)}
+.dh-top{z-index:3}
+.d-nm{text-shadow:0 2px 14px rgba(0,0,0,.55)}
+.d-en{text-shadow:0 1px 8px rgba(0,0,0,.5)}
+
+@media(max-width:640px){
+  .dh{height:244px}
+  .dh-bg{filter:blur(26px) brightness(.4) saturate(1.4);transform:scale(1.35)}
+  .dh-top{padding:0 14px 10px;align-items:flex-end}
+  .d-cov{width:96px;min-width:96px;height:138px;transform:translateY(14px);
+    box-shadow:0 10px 26px rgba(0,0,0,.55);border-width:2px}
+  .d-nm{font-size:var(--fs-xl);line-height:1.22}
+  .d-info .d-tag{font-size:var(--fs-2xs);padding:2px 8px;margin-bottom:6px}
+  .heart-btn{padding:4px 10px;font-size:var(--fs-sm)}
+}
