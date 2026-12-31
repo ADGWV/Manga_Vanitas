@@ -150,6 +150,8 @@ function nq(q){Q=q;if($('si'))$('si').value=q;if(CUR!=='search')go('search');els
 let _detId=null;
 window._ch = undefined; // undefined = never loaded, null = loading/cleared, array = loaded
 const genTag = g => `<span class="gt" style="cursor:pointer" onclick="searchByGenre('${g}')">${g}</span>`;
+// Genres are sometimes stored as one comma-joined string; split them so each tag wraps on its own.
+const genreList = t => (t.genres||[]).flatMap(g=>String(g).split(/[,،]/)).map(s=>s.trim()).filter(Boolean);
 
 async function showDet(id){
   // If titles not loaded yet, wait for them
@@ -183,7 +185,7 @@ async function showDet(id){
   $('si-auth').textContent=t.studio||'—';
   if($('si-auth2')) $('si-auth2').textContent=t.studio||'—';
   $('si-yr').textContent=t.year||'—';$('si-ch').textContent=t.chaptersCount||0;
-  $('si-gen').innerHTML=(t.genres||[]).map(genTag).join('');
+  $('si-gen').innerHTML=genreList(t).map(genTag).join('');
   // Mobile info panel
   if($('m-rat'))  $('m-rat').textContent=t.rating?'★ '+t.rating:'—';
   if($('m-type')) $('m-type').textContent=TL(t.type);
@@ -192,7 +194,7 @@ async function showDet(id){
   if($('m-studio')) $('m-studio').textContent=t.studio||'—';
   if($('m-yr'))   $('m-yr').textContent=t.year||'—';
   if($('m-ch'))   $('m-ch').textContent=(t.chaptersCount||0)+' '+(t.type==='anime'?'حلقة':'فصل');
-  if($('m-gen'))  $('m-gen').innerHTML=(t.genres||[]).map(genTag).join('');
+  if($('m-gen'))  $('m-gen').innerHTML=genreList(t).map(genTag).join('');
   rActBtns(id);
   loadLikes(id);
   _cmtTid=id;
