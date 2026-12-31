@@ -274,7 +274,7 @@ function rActBtns(id){
   ];
   const html=BTNS.map(b=>{
     const act=e?.status===b.s;
-    return `<button class="abtn ${act?'active':b.main?'main':''}" onclick="toggleL('${id}','${b.s}')">${act?'✓':b.ico} ${act?'تم الإضافة':b.lbl}</button>`;
+    return `<button class="abtn ${act?'active':b.main?'abtn-pri':''}" onclick="toggleL('${id}','${b.s}')">${act?'✓':b.ico} ${act?'تم الإضافة':b.lbl}</button>`;
   }).join('');
   // Desktop sidebar
   const ab=$('act-btns');
