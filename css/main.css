@@ -381,8 +381,8 @@ button{cursor:pointer;font-family:'Cairo',sans-serif}
   display:flex;align-items:center;gap:6px;transition:all var(--t);
 }
 .abtn:hover{border-color:var(--red);color:var(--red)}
-.abtn.main{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 9px var(--glow)}
-.abtn.main:hover{transform:translateY(-1px)}
+.abtn.abtn-pri{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 9px var(--glow);width:auto;flex:0 0 auto}
+.abtn.abtn-pri:hover{transform:translateY(-1px)}
 .abtn.active{background:rgba(74,220,128,.1);border-color:rgba(74,220,128,.3);color:var(--green)}
 
 /* ─ Back button ─ */
